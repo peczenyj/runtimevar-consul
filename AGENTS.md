@@ -11,7 +11,6 @@
   - `consulvar/consulapi/`: Public interfaces for Consul dependencies to enable clean mocking.
   - `consulvar/internal/driver/`: Internal implementation of the `runtimevar.Driver` interface using Consul blocking queries.
   - `mocks/`: Generated mocks for behavioral testing, kept in a root directory to avoid import restrictions and coverage pollution.
-  - `vendor/`: Project dependencies are vendored.
 - **Automation:** [`Taskfile.yml`](./Taskfile.yml) defines common development tasks.
 
 ## Building and Running
@@ -41,7 +40,6 @@ The project uses `task` (Taskfile) as the task runner.
   - **Integration:** Integration tests use `testcontainers-go` to spin up a real Consul instance.
 - **Dependency Management:**
   - Maintain `go.mod` and `go.sum` via `task tidy`.
-  - Always run `go mod vendor` after updating dependencies.
   - Avoid raising the minimum Go version floor (currently 1.25) unless necessary.
 - **Tooling:**
   - `gotestsum` for test execution and reporting.
