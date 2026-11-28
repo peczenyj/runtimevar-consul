@@ -28,7 +28,14 @@ jobs:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install go-consistent
-        run: go install github.com/quasilyte/go-consistent@latest
+        # go-consistent pins golang.org/x/tools v0.30.0, which cannot load
+        # packages built by newer Go toolchains ("package without types").
+        # Build it in a throwaway module against the latest x/tools instead.
+        run: |
+          cd "$(mktemp -d)"
+          go mod init tools
+          go get github.com/quasilyte/go-consistent@v0.6.2 golang.org/x/tools@latest
+          go install github.com/quasilyte/go-consistent
       - name: Consistency check
         run: task consistent
 
