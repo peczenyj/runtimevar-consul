@@ -4,9 +4,28 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- Support ACL token and RequireConsistent mode
+- Improve error handling and mapping from Consul
+
 ### Changed
 
-- Standardize git-cliff configuration with sibling repositories
+- Reduce OpenVariableURL complexity and fix formatting
+- Raise the minimum Go version to 1.26.9 (required by `github.com/hashicorp/consul/api` v1.35.0)
+
+### Fixed
+
+- Preserve literal path in URL opener
+
+### Documentation
+
+- Document the git-flow release process
+- Pin builder identity in release verification
+- Add SLSA Build L2 badge linking to attestations
+- Update examples and package documentation for new features
 
 ## [0.2.1] - 2026-05-25
 
@@ -45,6 +64,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add public OpenVariable façade and Options
 - Register consul:// URL opener
 
+[0.3.0]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.1..v0.3.0
 [0.2.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.0..v0.2.1
 [0.2.0]: https://github.com/peczenyj/runtimevar-consul/compare/v0.1.1..v0.2.0
 [0.1.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.1.0..v0.1.1
