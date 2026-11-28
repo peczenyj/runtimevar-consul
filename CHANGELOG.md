@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
+### Changed
+
+- Bump `gocloud.dev` from 0.46.0 to 0.49.0
+
+### Security
+
+- Bump `google.golang.org/grpc` from 1.79.3 to 1.85.0, raising the minimum version for downstream modules
+  ([GHSA-vp52-pcj8-j9qc](https://github.com/advisories/GHSA-vp52-pcj8-j9qc),
+  [GHSA-2v4p-qf9q-27wj](https://github.com/advisories/GHSA-2v4p-qf9q-27wj),
+  [GHSA-hrxh-6v49-42gf](https://github.com/advisories/GHSA-hrxh-6v49-42gf),
+  [GHSA-qc2q-p7wx-3px3](https://github.com/advisories/GHSA-qc2q-p7wx-3px3)).
+  This library does not open gRPC connections itself, so direct exposure is low.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
@@ -64,6 +79,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add public OpenVariable façade and Options
 - Register consul:// URL opener
 
+[0.3.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.3.0..v0.3.1
 [0.3.0]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.1..v0.3.0
 [0.2.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.0..v0.2.1
 [0.2.0]: https://github.com/peczenyj/runtimevar-consul/compare/v0.1.1..v0.2.0
