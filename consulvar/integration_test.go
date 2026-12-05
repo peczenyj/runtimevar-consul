@@ -19,7 +19,12 @@ import (
 	"github.com/peczenyj/runtimevar-consul/consulvar"
 )
 
-const watchTimeout = 30 * time.Second
+const (
+	watchTimeout = 30 * time.Second
+
+	// consulImage is the Consul image the integration tests run against.
+	consulImage = "hashicorp/consul:1.15"
+)
 
 // startConsul boots a throwaway Consul container and returns its HTTP API
 // address plus a client pointed at it. The container is terminated on cleanup.
@@ -32,7 +37,7 @@ func startConsul(t *testing.T) (addr string, client *api.Client) {
 
 	container, err := testcontainer_consul.Run(
 		ctx,
-		testcontainer_consul.DefaultBaseImage,
+		consulImage,
 		testcontainers.WithLogger(logger),
 	)
 
@@ -62,6 +67,10 @@ func put(t *testing.T, client *api.Client, key, value string) {
 	require.NoError(t, err)
 }
 
+// The subtests share one Consul container, and the URL opener one sets
+// CONSUL_HTTP_ADDR with t.Setenv, which panics in a parallel test.
+//
+//nolint:paralleltest // shared Consul container, and a subtest uses t.Setenv
 func TestIntegration(t *testing.T) {
 	addr, client := startConsul(t)
 
@@ -79,13 +88,13 @@ func TestIntegration(t *testing.T) {
 
 		snap, err := v.Watch(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, "v1", snap.Value.(string))
+		assert.Equal(t, "v1", snap.Value)
 
 		put(t, client, key, "v2")
 
 		snap, err = v.Watch(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, "v2", snap.Value.(string))
+		assert.Equal(t, "v2", snap.Value)
 	})
 
 	t.Run("missing key surfaces NotFound", func(t *testing.T) {
@@ -120,7 +129,7 @@ func TestIntegration(t *testing.T) {
 
 		snap, err := v.Watch(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, "now-here", snap.Value.(string))
+		assert.Equal(t, "now-here", snap.Value)
 	})
 
 	t.Run("As exposes the underlying KVPair and QueryMeta", func(t *testing.T) {
@@ -167,6 +176,6 @@ func TestIntegration(t *testing.T) {
 
 		snap, err := v.Watch(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, "from-url", snap.Value.(string))
+		assert.Equal(t, "from-url", snap.Value)
 	})
 }

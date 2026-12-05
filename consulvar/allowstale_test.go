@@ -48,6 +48,8 @@ func staleRecordingServer(t *testing.T) (client *api.Client, sawStale *atomic.Bo
 // https://github.com/peczenyj/runtimevar-consul/issues/26
 // AllowStale set on Options must reach the Consul query as ?stale.
 func TestOpenVariable_ForwardsAllowStale_Issue26(t *testing.T) {
+	t.Parallel()
+
 	client, sawStale := staleRecordingServer(t)
 
 	v, err := consulvar.OpenVariable(client, "k", &consulvar.Options{
@@ -63,6 +65,6 @@ func TestOpenVariable_ForwardsAllowStale_Issue26(t *testing.T) {
 
 	snap, err := v.Watch(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "v", snap.Value.(string))
+	assert.Equal(t, "v", snap.Value)
 	assert.True(t, sawStale.Load(), "Options.AllowStale must reach the Consul query as ?stale")
 }

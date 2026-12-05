@@ -34,7 +34,14 @@ func ExampleOpenVariable() {
 		return
 	}
 
-	log.Printf("db_url = %s", snap.Value.(string))
+	dbURL, ok := snap.Value.(string)
+	if !ok {
+		log.Printf("db_url: unexpected value type %T", snap.Value)
+
+		return
+	}
+
+	log.Printf("db_url = %s", dbURL)
 }
 
 // ExampleOptions demonstrates using advanced options like ACL tokens and
@@ -110,5 +117,12 @@ func Example_openVariableFromURL() {
 		return
 	}
 
-	log.Printf("db_url = %s", snap.Value.(string))
+	dbURL, ok := snap.Value.(string)
+	if !ok {
+		log.Printf("db_url: unexpected value type %T", snap.Value)
+
+		return
+	}
+
+	log.Printf("db_url = %s", dbURL)
 }

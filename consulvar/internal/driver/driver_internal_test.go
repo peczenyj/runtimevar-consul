@@ -25,16 +25,22 @@ func newTestWatcher(t *testing.T) *Watcher {
 }
 
 func TestNewWatcher_NotNil(t *testing.T) {
+	t.Parallel()
+
 	w := newTestWatcher(t)
 	assert.NotNil(t, w)
 }
 
 func TestWatcher_Close_NoOp(t *testing.T) {
+	t.Parallel()
+
 	w := newTestWatcher(t)
 	assert.NoError(t, w.Close())
 }
 
 func TestState_ValueAndUpdateTime(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	s := &state{val: "hello", updated: now}
 	v, err := s.Value()
@@ -44,13 +50,17 @@ func TestState_ValueAndUpdateTime(t *testing.T) {
 }
 
 func TestState_ValueReturnsErr(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 	s := &state{err: boom}
 	_, err := s.Value()
-	assert.ErrorIs(t, err, boom)
+	require.ErrorIs(t, err, boom)
 }
 
 func TestState_As_KVPair(t *testing.T) {
+	t.Parallel()
+
 	kv := &api.KVPair{Key: "k", Value: []byte("v"), ModifyIndex: 7}
 	s := &state{raw: kv}
 
@@ -62,6 +72,8 @@ func TestState_As_KVPair(t *testing.T) {
 }
 
 func TestState_As_UnsupportedType(t *testing.T) {
+	t.Parallel()
+
 	s := &state{raw: &api.KVPair{}}
 
 	var got string
@@ -71,6 +83,8 @@ func TestState_As_UnsupportedType(t *testing.T) {
 }
 
 func TestErrorAs_AlwaysFalse(t *testing.T) {
+	t.Parallel()
+
 	w := newTestWatcher(t)
 
 	var target api.StatusError
@@ -78,6 +92,8 @@ func TestErrorAs_AlwaysFalse(t *testing.T) {
 }
 
 func TestBackoff_Table(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name     string
 		failures int
@@ -93,12 +109,16 @@ func TestBackoff_Table(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			assert.Equal(t, tc.want, backoff(tc.failures))
 		})
 	}
 }
 
 func TestNextBlockingIndex(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name string
 		idx  uint64
@@ -110,12 +130,16 @@ func TestNextBlockingIndex(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			assert.Equal(t, tc.want, nextBlockingIndex(tc.idx))
 		})
 	}
 }
 
 func TestErrorCode_Table(t *testing.T) {
+	t.Parallel()
+
 	w := newTestWatcher(t)
 
 	cases := []struct {
@@ -132,6 +156,8 @@ func TestErrorCode_Table(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			assert.Equal(t, tc.want, w.ErrorCode(tc.err))
 		})
 	}

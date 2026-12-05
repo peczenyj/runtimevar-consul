@@ -57,17 +57,6 @@ func newFakeConsul(t *testing.T) *fakeConsul {
 	return f
 }
 
-func (f *fakeConsul) client(t *testing.T) *api.Client {
-	t.Helper()
-
-	cfg := api.DefaultConfig()
-	cfg.Address = strings.TrimPrefix(f.srv.URL, "http://")
-	c, err := api.NewClient(cfg)
-	require.NoError(t, err)
-
-	return c
-}
-
 func (f *fakeConsul) SetValue(v []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -111,6 +100,17 @@ func (f *fakeConsul) Requests() []recordedRequest {
 	copy(out, f.requests)
 
 	return out
+}
+
+func (f *fakeConsul) client(t *testing.T) *api.Client {
+	t.Helper()
+
+	cfg := api.DefaultConfig()
+	cfg.Address = strings.TrimPrefix(f.srv.URL, "http://")
+	c, err := api.NewClient(cfg)
+	require.NoError(t, err)
+
+	return c
 }
 
 func (f *fakeConsul) wait(ctx context.Context, clientWaitIndex uint64, waitStr string) {
@@ -232,7 +232,13 @@ func (f *fakeConsul) writeSuccessResponse(w http.ResponseWriter, path string, id
 		ModifyIndex: idx,
 		Value:       base64.StdEncoding.EncodeToString(value),
 	}
-	body, _ := json.Marshal(pair)
+
+	body, err := json.Marshal(pair)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte("["))
@@ -254,6 +260,8 @@ func parseDurationOrZero(s string) time.Duration {
 }
 
 func TestFakeConsul_ServesValue(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("hello"))
 	c := f.client(t)
