@@ -24,8 +24,7 @@ func (w *Watcher) ErrorCode(err error) gcerrors.ErrorCode {
 		return gcerrors.OK
 	}
 
-	var se api.StatusError
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[api.StatusError](err); ok {
 		switch se.Code {
 		case 401, 403:
 			return gcerrors.PermissionDenied

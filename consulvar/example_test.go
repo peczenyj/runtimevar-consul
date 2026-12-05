@@ -30,8 +30,10 @@ func ExampleOpenVariable() {
 	snap, err := v.Latest(ctx)
 	if err != nil {
 		log.Print(err)
+
 		return
 	}
+
 	log.Printf("db_url = %s", snap.Value.(string))
 }
 
@@ -47,6 +49,7 @@ func ExampleOptions() {
 	var myConfig struct {
 		APIKey string `json:"api_key"`
 	}
+
 	decoder := runtimevar.NewDecoder(&myConfig, runtimevar.JSONDecode)
 
 	v, err := consulvar.OpenVariable(client, "app/config", &consulvar.Options{
@@ -66,6 +69,7 @@ func ExampleOptions() {
 // Consul StatusError for detailed error inspection.
 func ExampleVariable_ErrorAs() {
 	ctx := context.Background()
+
 	client, err := api.NewClient(api.DefaultConfig())
 	if err != nil {
 		log.Fatal(err)
@@ -91,7 +95,6 @@ func ExampleVariable_ErrorAs() {
 // come from the standard Consul environment variables.
 func Example_openVariableFromURL() {
 	// import _ "github.com/peczenyj/runtimevar-consul/consulvar"
-
 	ctx := context.Background()
 
 	v, err := runtimevar.OpenVariable(ctx, "consul://services/auth/db_url?decoder=string")
@@ -103,7 +106,9 @@ func Example_openVariableFromURL() {
 	snap, err := v.Latest(ctx)
 	if err != nil {
 		log.Print(err)
+
 		return
 	}
+
 	log.Printf("db_url = %s", snap.Value.(string))
 }

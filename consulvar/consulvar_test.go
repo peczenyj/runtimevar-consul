@@ -13,8 +13,10 @@ import (
 
 func testClient(t *testing.T) *api.Client {
 	t.Helper()
+
 	client, err := api.NewClient(api.DefaultConfig())
 	require.NoError(t, err)
+
 	return client
 }
 

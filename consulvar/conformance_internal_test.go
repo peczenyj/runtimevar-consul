@@ -31,11 +31,13 @@ func (h *harness) CreateVariable(ctx context.Context, name string, val []byte) e
 
 func (h *harness) UpdateVariable(ctx context.Context, name string, val []byte) error {
 	_, err := h.client.KV().Put(&api.KVPair{Key: name, Value: val}, nil)
+
 	return err
 }
 
 func (h *harness) DeleteVariable(ctx context.Context, name string) error {
 	_, err := h.client.KV().Delete(name, nil)
+
 	return err
 }
 
@@ -56,6 +58,7 @@ func TestConformance(t *testing.T) {
 		testcontainers.WithLogger(logger),
 	)
 	testcontainers.CleanupContainer(t, container)
+
 	if err != nil {
 		t.Fatalf("start consul container: %v", err)
 	}
@@ -67,6 +70,7 @@ func TestConformance(t *testing.T) {
 
 	cfg := api.DefaultConfig()
 	cfg.Address = addr
+
 	client, err := api.NewClient(cfg)
 	if err != nil {
 		t.Fatalf("consul client: %v", err)

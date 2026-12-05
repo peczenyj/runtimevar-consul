@@ -25,6 +25,7 @@ const watchTimeout = 30 * time.Second
 // address plus a client pointed at it. The container is terminated on cleanup.
 func startConsul(t *testing.T) (addr string, client *api.Client) {
 	t.Helper()
+
 	ctx := context.Background()
 
 	logger := log.TestLogger(t)
@@ -50,11 +51,13 @@ func startConsul(t *testing.T) (addr string, client *api.Client) {
 	cfg.Address = addr
 	client, err = api.NewClient(cfg)
 	require.NoError(t, err)
+
 	return addr, client
 }
 
 func put(t *testing.T, client *api.Client, key, value string) {
 	t.Helper()
+
 	_, err := client.KV().Put(&api.KVPair{Key: key, Value: []byte(value)}, nil)
 	require.NoError(t, err)
 }
@@ -71,6 +74,7 @@ func TestIntegration(t *testing.T) {
 
 		v, err := consulvar.OpenVariable(client, key, &consulvar.Options{Decoder: runtimevar.StringDecoder})
 		require.NoError(t, err)
+
 		defer v.Close()
 
 		snap, err := v.Watch(ctx)
@@ -90,6 +94,7 @@ func TestIntegration(t *testing.T) {
 
 		v, err := consulvar.OpenVariable(client, "config/does/not/exist", nil)
 		require.NoError(t, err)
+
 		defer v.Close()
 
 		_, err = v.Watch(ctx)
@@ -104,6 +109,7 @@ func TestIntegration(t *testing.T) {
 		key := "config/created/late"
 		v, err := consulvar.OpenVariable(client, key, &consulvar.Options{Decoder: runtimevar.StringDecoder})
 		require.NoError(t, err)
+
 		defer v.Close()
 
 		_, err = v.Watch(ctx)
@@ -126,6 +132,7 @@ func TestIntegration(t *testing.T) {
 
 		v, err := consulvar.OpenVariable(client, key, nil)
 		require.NoError(t, err)
+
 		defer v.Close()
 
 		snap, err := v.Watch(ctx)
@@ -155,6 +162,7 @@ func TestIntegration(t *testing.T) {
 
 		v, err := runtimevar.OpenVariable(ctx, "consul://"+key+"?decoder=string")
 		require.NoError(t, err)
+
 		defer v.Close()
 
 		snap, err := v.Watch(ctx)

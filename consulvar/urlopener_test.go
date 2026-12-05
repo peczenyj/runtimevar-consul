@@ -34,6 +34,7 @@ func TestURLOpener_OpenVariableURL(t *testing.T) {
 	}
 
 	o := &consulvar.URLOpener{}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			u, err := url.Parse(tt.raw)
@@ -44,8 +45,10 @@ func TestURLOpener_OpenVariableURL(t *testing.T) {
 				assert.Nil(t, v)
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tt.wantErr)
+
 				return
 			}
+
 			require.NoError(t, err)
 			require.NotNil(t, v)
 			assert.NoError(t, v.Close())

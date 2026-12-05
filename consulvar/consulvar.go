@@ -82,16 +82,20 @@ func OpenVariable(client *api.Client, key string, opts *Options) (*runtimevar.Va
 	if client == nil {
 		return nil, errors.New("consulvar: client is required")
 	}
+
 	if key == "" {
 		return nil, errors.New("consulvar: key is required")
 	}
+
 	if opts == nil {
 		opts = &Options{}
 	}
+
 	decoder := opts.Decoder
 	if decoder == nil {
 		decoder = runtimevar.BytesDecoder
 	}
+
 	w := driver.NewWatcher(client, key, driver.Config{
 		Decoder:           decoder,
 		Datacenter:        opts.Datacenter,
@@ -101,5 +105,6 @@ func OpenVariable(client *api.Client, key string, opts *Options) (*runtimevar.Va
 		Token:             opts.Token,
 		RequireConsistent: opts.RequireConsistent,
 	})
+
 	return runtimevar.New(w), nil
 }

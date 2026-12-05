@@ -44,6 +44,7 @@ func TestWatchVariable_DetectsUpdate(t *testing.T) {
 	require.NotNil(t, s1)
 
 	f.SetValue([]byte("v2"))
+
 	s2, _ := w.WatchVariable(context.Background(), s1)
 	require.NotNil(t, s2)
 
@@ -62,7 +63,9 @@ func TestWatchVariable_NoChange_Suppressed(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	f.ForceLastIndex(1)
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 }
@@ -87,7 +90,9 @@ func TestWatchVariable_NotFound_StableSameIndex(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	f.ForceLastIndex(0)
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 }
@@ -112,6 +117,7 @@ func TestWatchVariable_NotFound_UnrelatedIndexChange_Suppressed(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2, "still-absent key must not re-emit NotFound on an unrelated index bump")
 }
@@ -128,6 +134,7 @@ func TestWatchVariable_NotFound_ZeroIndexDoesNotBusyLoop(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 
@@ -150,6 +157,7 @@ func TestWatchVariable_KeyAppears(t *testing.T) {
 	require.Error(t, err)
 
 	f.SetValue([]byte("appeared"))
+
 	s2, _ := w.WatchVariable(context.Background(), s1)
 	require.NotNil(t, s2)
 	v, err := s2.Value()
@@ -162,6 +170,7 @@ func TestWatchVariable_DecodeError(t *testing.T) {
 	f.SetValue([]byte("not-json"))
 
 	var dst map[string]any
+
 	dec := runtimevar.NewDecoder(&dst, runtimevar.JSONDecode)
 	w := NewWatcher(f.client(t), "k", Config{Decoder: dec})
 
@@ -171,7 +180,7 @@ func TestWatchVariable_DecodeError(t *testing.T) {
 	require.Error(t, err)
 
 	var je *json.SyntaxError
-	require.True(t, errors.As(err, &je), "decode error should unwrap to *json.SyntaxError")
+	require.ErrorAs(t, err, &je, "decode error should unwrap to *json.SyntaxError")
 }
 
 func TestWatchVariable_TransportErrorThenRecover(t *testing.T) {
@@ -180,6 +189,7 @@ func TestWatchVariable_TransportErrorThenRecover(t *testing.T) {
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
 
 	f.FailNext(http.StatusInternalServerError)
+
 	s1, wait1 := w.WatchVariable(context.Background(), nil)
 	require.NotNil(t, s1)
 	_, err := s1.Value()
@@ -194,6 +204,7 @@ func TestWatchVariable_TransportErrorThenRecover(t *testing.T) {
 	assert.Equal(t, time.Duration(0), wait2)
 
 	f.FailNext(http.StatusInternalServerError)
+
 	_, wait3 := w.WatchVariable(context.Background(), s2)
 	assert.Equal(t, time.Second, wait3)
 }
@@ -204,6 +215,7 @@ func TestWatchVariable_PermissionDenied(t *testing.T) {
 
 	// Simulate a 403 Forbidden
 	f.FailNext(http.StatusForbidden)
+
 	s, _ := w.WatchVariable(context.Background(), nil)
 
 	require.NotNil(t, s)
@@ -222,6 +234,7 @@ func TestWatchVariable_ResourceExhausted(t *testing.T) {
 
 	// Simulate a 429 Too Many Requests
 	f.FailNext(http.StatusTooManyRequests)
+
 	s, _ := w.WatchVariable(context.Background(), nil)
 
 	require.NotNil(t, s)
@@ -243,8 +256,10 @@ func TestWatchVariable_ContextCancel(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+
 	go func() {
 		_, _ = w.WatchVariable(ctx, s1)
+
 		close(done)
 	}()
 

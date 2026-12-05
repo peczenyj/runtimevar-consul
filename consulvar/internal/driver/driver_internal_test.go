@@ -15,8 +15,10 @@ import (
 
 func newTestWatcher(t *testing.T) *Watcher {
 	t.Helper()
+
 	client, err := api.NewClient(api.DefaultConfig())
 	require.NoError(t, err)
+
 	return NewWatcher(client, "any-key", Config{
 		Decoder: runtimevar.BytesDecoder,
 	})
@@ -51,7 +53,9 @@ func TestState_ValueReturnsErr(t *testing.T) {
 func TestState_As_KVPair(t *testing.T) {
 	kv := &api.KVPair{Key: "k", Value: []byte("v"), ModifyIndex: 7}
 	s := &state{raw: kv}
+
 	var got *api.KVPair
+
 	ok := s.As(&got)
 	assert.True(t, ok)
 	assert.Same(t, kv, got)
@@ -59,13 +63,16 @@ func TestState_As_KVPair(t *testing.T) {
 
 func TestState_As_UnsupportedType(t *testing.T) {
 	s := &state{raw: &api.KVPair{}}
+
 	var got string
+
 	ok := s.As(&got)
 	assert.False(t, ok)
 }
 
 func TestErrorAs_AlwaysFalse(t *testing.T) {
 	w := newTestWatcher(t)
+
 	var target api.StatusError
 	assert.False(t, w.ErrorAs(errors.New("anything"), &target))
 }
@@ -110,6 +117,7 @@ func TestNextBlockingIndex(t *testing.T) {
 
 func TestErrorCode_Table(t *testing.T) {
 	w := newTestWatcher(t)
+
 	cases := []struct {
 		name string
 		err  error
