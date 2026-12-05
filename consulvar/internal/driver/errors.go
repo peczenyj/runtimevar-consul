@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/hashicorp/consul/api"
 	"gocloud.dev/gcerrors"
@@ -26,9 +27,9 @@ func (w *Watcher) ErrorCode(err error) gcerrors.ErrorCode {
 
 	if se, ok := errors.AsType[api.StatusError](err); ok {
 		switch se.Code {
-		case 401, 403:
+		case http.StatusUnauthorized, http.StatusForbidden:
 			return gcerrors.PermissionDenied
-		case 429:
+		case http.StatusTooManyRequests:
 			return gcerrors.ResourceExhausted
 		}
 	}
