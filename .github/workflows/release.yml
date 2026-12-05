@@ -1,48 +1,59 @@
 name: Release
 
+# Pushing a vX.Y.Z tag publishes the GitHub release: generated notes, a source
+# archive, its checksums and their SLSA build provenance.
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ["v*"]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
-    name: Publish GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: write      # create the release and upload assets
-      id-token: write      # OIDC token for Sigstore keyless signing
-      attestations: write  # write the SLSA provenance attestation
+      contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - name: Build source archive
-        id: archive
+          fetch-depth: 0 # all branches, to check that the tag is on main
+      - name: The tag is a release tag, cut on main
         run: |
-          archive="runtimevar-consul-${GITHUB_REF_NAME}.tar.gz"
-          git archive --format=tar.gz \
-            --prefix="runtimevar-consul-${GITHUB_REF_NAME}/" \
-            -o "${archive}" "${GITHUB_REF_NAME}"
-          sha256sum "${archive}" > SHA256SUMS
-          echo "archive=${archive}" >> "${GITHUB_OUTPUT}"
-      - name: Generate SLSA provenance attestation
-        uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # v4.1.1
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a release tag (vX.Y.Z or vX.Y.Z-prerelease)"
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main || {
+            echo "::error::$GITHUB_REF_NAME is not on main: release tags are cut on main"
+            exit 1
+          }
+      - name: Source archive and checksums
+        run: |
+          # The archive keeps the tag's v (runtimevar-consul-vX.Y.Z.tar.gz):
+          # SECURITY.md documents that name for verifying the provenance.
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME}"
+          git archive --format=tar.gz --prefix="${name}/" -o "${name}.tar.gz" "$GITHUB_REF_NAME"
+          sha256sum "${name}.tar.gz" > SHA256SUMS
+          echo "ARCHIVE=${name}.tar.gz" >> "$GITHUB_ENV"
+      - name: SLSA build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.archive.outputs.archive }}
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-          files: |
-            ${{ steps.archive.outputs.archive }}
+          subject-path: |
+            ${{ env.ARCHIVE }}
             SHA256SUMS
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: GitHub release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            ${{ env.ARCHIVE }}
+            SHA256SUMS

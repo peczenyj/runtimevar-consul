@@ -49,28 +49,26 @@ The opener reads Consul connection info from the standard environment variables 
 Install the toolchain:
 
 ```bash
-go install gotest.tools/gotestsum@latest
-# golangci-lint v2 — see https://golangci-lint.run/welcome/install/#local-installation
-curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.12.2
-go install github.com/vektra/mockery/v2@latest # only needed to regenerate mocks
-# task:      https://taskfile.dev/installation/
+# golangci-lint v2 — see https://golangci-lint.run/docs/welcome/install/
+curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.15.0
+make install-tools # mockery v2, only needed to regenerate mocks
 # git-cliff: https://git-cliff.org/docs/installation
 ```
 
 Requires Go 1.26.9 or newer (the `go` directive in `go.mod`).
 
-Common commands (the `Makefile` delegates to `task`):
+Common commands (`make help` lists them all):
 
 ```bash
-task ci                 # full pre-push gate: tidy:check + lint + build + unit + integration
-task test               # unit tests
-task test:integration   # unit + integration (requires Docker)
-task lint
-task format
-task changelog:unreleased
+make ci                 # pre-push gate: mod-check + fmt-check + lint + unit tests with coverage
+make test               # unit tests
+make test-integration   # unit + integration (requires Docker)
+make lint
+make fmt
+make changelog-unreleased
 ```
 
-Run `task ci` before pushing — it mirrors the GitHub Actions checks. Both CI and `task ci` run on whatever Go toolchain is installed; the minimum supported version is recorded by the `go` directive in `go.mod` and is not otherwise enforced.
+Run `make ci` and `make test-integration` before pushing — together they mirror the GitHub Actions checks. Both CI and `make ci` run on whatever Go toolchain is installed; the minimum supported version is recorded by the `go` directive in `go.mod` and is not otherwise enforced.
 
 ## Commit messages
 
@@ -90,13 +88,13 @@ is enabled, so finishing a release pushes `main`, `devel`, and the tag.
 
 ```bash
 # 1. preview the upcoming changelog section
-task changelog:unreleased
+make changelog-unreleased
 
 # 2. start the release off devel (omit the leading v; the tag is prefixed for you)
 git flow release start X.Y.Z
 
 # 3. regenerate the changelog on the release branch and commit it
-task changelog -- --tag vX.Y.Z
+GIT_CLIFF_TAG=vX.Y.Z make changelog
 git commit -am "chore: update changelog for vX.Y.Z"
 
 # 4. finish: merge into main, tag vX.Y.Z, back-merge into devel, push all three
