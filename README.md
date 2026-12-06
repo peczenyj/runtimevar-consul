@@ -81,28 +81,28 @@ This repo follows [Conventional Commits](https://www.conventionalcommits.org/) s
 
 ## Releasing
 
-`main` is protected: it only changes through a pull request, and release tags
-are cut on it.
+Releases use [git-flow (AVH)](https://github.com/petervanderdoes/gitflow-avh).
+The repository is configured with `main` as the production branch, `devel` as
+the development branch, and `v` as the version-tag prefix; `release.finish.push`
+is enabled, so finishing a release pushes `main`, `devel`, and the tag.
+
+`main` is protected (pull request and CI checks required), but administrators
+may push to it: that is what lets `git flow release finish` work. Everything
+else reaches `main` only through a release.
 
 ```bash
 # 1. preview the upcoming changelog section
 GIT_CLIFF_TAG=vX.Y.Z make changelog-unreleased
 
-# 2. start a release branch off devel
-git switch -c release/X.Y.Z origin/devel
+# 2. start the release off devel (omit the leading v; the tag is prefixed for you)
+git flow release start X.Y.Z
 
 # 3. add the new section to CHANGELOG.md by hand, starting from the preview,
 #    with its compare link at the bottom of the file, and commit it
 git commit -am "chore: update changelog for vX.Y.Z"
 
-# 4. open a pull request from the release branch into main; once CI passes,
-#    merge it with a merge commit (not a squash)
-gh pr create --base main --title "Release vX.Y.Z"
-
-# 5. tag the merge commit on main and push the tag
-git fetch origin && git tag -a vX.Y.Z -m "vX.Y.Z" origin/main && git push origin vX.Y.Z
-
-# 6. bring main back into devel with a pull request, merged with a merge commit
+# 4. finish: merge into main, tag vX.Y.Z, back-merge into devel, push all three
+git flow release finish X.Y.Z
 ```
 
 Do not run `make changelog` for a release: it regenerates the whole file from
