@@ -11,6 +11,8 @@ import (
 )
 
 func TestKeyFromURL(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		raw  string
@@ -25,6 +27,8 @@ func TestKeyFromURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			u, err := url.Parse(tt.raw)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, keyFromURL(u))
@@ -33,6 +37,8 @@ func TestKeyFromURL(t *testing.T) {
 }
 
 func TestURLOpener_ClientCreationFailure(t *testing.T) {
+	t.Parallel()
+
 	o := &URLOpener{
 		opener: func(*api.Config) (*api.Client, error) {
 			return nil, assert.AnError
@@ -41,6 +47,6 @@ func TestURLOpener_ClientCreationFailure(t *testing.T) {
 	u, _ := url.Parse("consul://key")
 	v, err := o.OpenVariableURL(context.Background(), u)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, assert.AnError)
+	require.ErrorIs(t, err, assert.AnError)
 	assert.Nil(t, v)
 }

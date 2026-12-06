@@ -13,12 +13,16 @@ import (
 
 func testClient(t *testing.T) *api.Client {
 	t.Helper()
+
 	client, err := api.NewClient(api.DefaultConfig())
 	require.NoError(t, err)
+
 	return client
 }
 
 func TestOpenVariable_RequiresClient(t *testing.T) {
+	t.Parallel()
+
 	v, err := consulvar.OpenVariable(nil, "k", nil)
 	assert.Nil(t, v)
 	require.Error(t, err)
@@ -26,6 +30,8 @@ func TestOpenVariable_RequiresClient(t *testing.T) {
 }
 
 func TestOpenVariable_RequiresKey(t *testing.T) {
+	t.Parallel()
+
 	v, err := consulvar.OpenVariable(testClient(t), "", nil)
 	assert.Nil(t, v)
 	require.Error(t, err)
@@ -33,6 +39,8 @@ func TestOpenVariable_RequiresKey(t *testing.T) {
 }
 
 func TestOpenVariable_NilOptionsUsesDefaults(t *testing.T) {
+	t.Parallel()
+
 	v, err := consulvar.OpenVariable(testClient(t), "some/key", nil)
 	require.NoError(t, err)
 	require.NotNil(t, v)
@@ -40,6 +48,8 @@ func TestOpenVariable_NilOptionsUsesDefaults(t *testing.T) {
 }
 
 func TestOpenVariable_WithOptions(t *testing.T) {
+	t.Parallel()
+
 	v, err := consulvar.OpenVariable(testClient(t), "some/key", &consulvar.Options{
 		Decoder:    runtimevar.StringDecoder,
 		Datacenter: "dc1",

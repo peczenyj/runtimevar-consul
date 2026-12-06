@@ -23,11 +23,13 @@ import (
 // carried the Consul "stale" query parameter.
 func staleRecordingServer(t *testing.T) (client *api.Client, sawStale *atomic.Bool) {
 	t.Helper()
+
 	sawStale = &atomic.Bool{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Has("stale") {
 			sawStale.Store(true)
 		}
+
 		w.Header().Set("X-Consul-Index", "1")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `[{"Key":"k","CreateIndex":1,"ModifyIndex":1,"Value":"`+
@@ -39,12 +41,15 @@ func staleRecordingServer(t *testing.T) (client *api.Client, sawStale *atomic.Bo
 	cfg.Address = strings.TrimPrefix(srv.URL, "http://")
 	c, err := api.NewClient(cfg)
 	require.NoError(t, err)
+
 	return c, sawStale
 }
 
 // https://github.com/peczenyj/runtimevar-consul/issues/26
 // AllowStale set on Options must reach the Consul query as ?stale.
 func TestOpenVariable_ForwardsAllowStale_Issue26(t *testing.T) {
+	t.Parallel()
+
 	client, sawStale := staleRecordingServer(t)
 
 	v, err := consulvar.OpenVariable(client, "k", &consulvar.Options{
@@ -52,6 +57,7 @@ func TestOpenVariable_ForwardsAllowStale_Issue26(t *testing.T) {
 		AllowStale: true,
 	})
 	require.NoError(t, err)
+
 	defer v.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -59,6 +65,6 @@ func TestOpenVariable_ForwardsAllowStale_Issue26(t *testing.T) {
 
 	snap, err := v.Watch(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "v", snap.Value.(string))
+	assert.Equal(t, "v", snap.Value)
 	assert.True(t, sawStale.Load(), "Options.AllowStale must reach the Consul query as ?stale")
 }
