@@ -82,28 +82,34 @@ This repo follows [Conventional Commits](https://www.conventionalcommits.org/) s
 ## Releasing
 
 `main` is protected: it only changes through a pull request, and release tags
-are cut on it.
+are cut on it. Pull requests are squash-merged, so `main` and `devel` hold the
+same content through different commits.
 
 ```bash
 # 1. preview the upcoming changelog section
 GIT_CLIFF_TAG=vX.Y.Z make changelog-unreleased
 
-# 2. start a release branch off devel
+# 2. add the new section to CHANGELOG.md by hand, starting from the preview,
+#    with its compare link at the bottom of the file; merge it into devel
+#    through a pull request like any other change
+
+# 3. start the release branch off devel and record main as merged into it;
+#    -s ours keeps devel's files exactly as they are
+git fetch origin
 git switch -c release/X.Y.Z origin/devel
+git merge -s ours origin/main -m "Merge main into release/X.Y.Z"
 
-# 3. add the new section to CHANGELOG.md by hand, starting from the preview,
-#    with its compare link at the bottom of the file, and commit it
-git commit -am "chore: update changelog for vX.Y.Z"
-
-# 4. open a pull request from the release branch into main; once CI passes,
-#    merge it with a merge commit (not a squash)
+# 4. open a pull request from the release branch into main and squash-merge it
+#    once CI passes
 gh pr create --base main --title "Release vX.Y.Z"
 
-# 5. tag the merge commit on main and push the tag
+# 5. tag the resulting commit on main and push the tag
 git fetch origin && git tag -a vX.Y.Z -m "vX.Y.Z" origin/main && git push origin vX.Y.Z
-
-# 6. bring main back into devel with a pull request, merged with a merge commit
 ```
+
+Step 3 is safe only because nothing reaches `main` except releases cut from
+`devel`: `-s ours` would silently drop a change made on `main` alone. There is
+no merge back into `devel` afterwards, since `devel` already has everything.
 
 Do not run `make changelog` for a release: it regenerates the whole file from
 the git history and discards the sections that were edited by hand.
