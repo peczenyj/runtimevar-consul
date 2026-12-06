@@ -19,6 +19,8 @@ import (
 )
 
 func TestWatchVariable_InitialValue(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("hello"))
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
@@ -36,6 +38,8 @@ func TestWatchVariable_InitialValue(t *testing.T) {
 }
 
 func TestWatchVariable_DetectsUpdate(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
@@ -44,6 +48,7 @@ func TestWatchVariable_DetectsUpdate(t *testing.T) {
 	require.NotNil(t, s1)
 
 	f.SetValue([]byte("v2"))
+
 	s2, _ := w.WatchVariable(context.Background(), s1)
 	require.NotNil(t, s2)
 
@@ -53,6 +58,8 @@ func TestWatchVariable_DetectsUpdate(t *testing.T) {
 }
 
 func TestWatchVariable_NoChange_Suppressed(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
@@ -62,12 +69,16 @@ func TestWatchVariable_NoChange_Suppressed(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	f.ForceLastIndex(1)
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 }
 
 func TestWatchVariable_KeyMissing_NotFound(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	w := NewWatcher(f.client(t), "missing", Config{Decoder: runtimevar.StringDecoder})
 
@@ -79,6 +90,8 @@ func TestWatchVariable_KeyMissing_NotFound(t *testing.T) {
 }
 
 func TestWatchVariable_NotFound_StableSameIndex(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	w := NewWatcher(f.client(t), "missing", Config{Decoder: runtimevar.StringDecoder})
 
@@ -87,12 +100,16 @@ func TestWatchVariable_NotFound_StableSameIndex(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	f.ForceLastIndex(0)
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 }
 
 func TestWatchVariable_NotFound_UnrelatedIndexChange_Suppressed(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	// Key exists then is removed, so the cluster index is non-zero while the
 	// key is absent.
@@ -112,11 +129,14 @@ func TestWatchVariable_NotFound_UnrelatedIndexChange_Suppressed(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2, "still-absent key must not re-emit NotFound on an unrelated index bump")
 }
 
 func TestWatchVariable_NotFound_ZeroIndexDoesNotBusyLoop(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	// A never-existing key: the fake returns X-Consul-Index: 0 on every
 	// response. A WaitIndex of 0 is non-blocking, so without the index floor
@@ -128,6 +148,7 @@ func TestWatchVariable_NotFound_ZeroIndexDoesNotBusyLoop(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
+
 	s2, _ := w.WatchVariable(ctx, s1)
 	assert.Nil(t, s2)
 
@@ -141,6 +162,8 @@ func TestWatchVariable_NotFound_ZeroIndexDoesNotBusyLoop(t *testing.T) {
 }
 
 func TestWatchVariable_KeyAppears(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
 
@@ -150,6 +173,7 @@ func TestWatchVariable_KeyAppears(t *testing.T) {
 	require.Error(t, err)
 
 	f.SetValue([]byte("appeared"))
+
 	s2, _ := w.WatchVariable(context.Background(), s1)
 	require.NotNil(t, s2)
 	v, err := s2.Value()
@@ -158,10 +182,13 @@ func TestWatchVariable_KeyAppears(t *testing.T) {
 }
 
 func TestWatchVariable_DecodeError(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("not-json"))
 
 	var dst map[string]any
+
 	dec := runtimevar.NewDecoder(&dst, runtimevar.JSONDecode)
 	w := NewWatcher(f.client(t), "k", Config{Decoder: dec})
 
@@ -171,15 +198,18 @@ func TestWatchVariable_DecodeError(t *testing.T) {
 	require.Error(t, err)
 
 	var je *json.SyntaxError
-	require.True(t, errors.As(err, &je), "decode error should unwrap to *json.SyntaxError")
+	require.ErrorAs(t, err, &je, "decode error should unwrap to *json.SyntaxError")
 }
 
 func TestWatchVariable_TransportErrorThenRecover(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
 
 	f.FailNext(http.StatusInternalServerError)
+
 	s1, wait1 := w.WatchVariable(context.Background(), nil)
 	require.NotNil(t, s1)
 	_, err := s1.Value()
@@ -194,16 +224,20 @@ func TestWatchVariable_TransportErrorThenRecover(t *testing.T) {
 	assert.Equal(t, time.Duration(0), wait2)
 
 	f.FailNext(http.StatusInternalServerError)
+
 	_, wait3 := w.WatchVariable(context.Background(), s2)
 	assert.Equal(t, time.Second, wait3)
 }
 
 func TestWatchVariable_PermissionDenied(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
 
 	// Simulate a 403 Forbidden
 	f.FailNext(http.StatusForbidden)
+
 	s, _ := w.WatchVariable(context.Background(), nil)
 
 	require.NotNil(t, s)
@@ -217,11 +251,14 @@ func TestWatchVariable_PermissionDenied(t *testing.T) {
 }
 
 func TestWatchVariable_ResourceExhausted(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
 
 	// Simulate a 429 Too Many Requests
 	f.FailNext(http.StatusTooManyRequests)
+
 	s, _ := w.WatchVariable(context.Background(), nil)
 
 	require.NotNil(t, s)
@@ -231,6 +268,8 @@ func TestWatchVariable_ResourceExhausted(t *testing.T) {
 }
 
 func TestWatchVariable_ContextCancel(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{
@@ -243,8 +282,10 @@ func TestWatchVariable_ContextCancel(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+
 	go func() {
 		_, _ = w.WatchVariable(ctx, s1)
+
 		close(done)
 	}()
 
@@ -259,6 +300,8 @@ func TestWatchVariable_ContextCancel(t *testing.T) {
 }
 
 func TestWatchVariable_IndexResetEmitsState(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{Decoder: runtimevar.StringDecoder})
@@ -273,6 +316,8 @@ func TestWatchVariable_IndexResetEmitsState(t *testing.T) {
 }
 
 func TestWatchVariable_PropagatesQueryOptions(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("v1"))
 	w := NewWatcher(f.client(t), "k", Config{
@@ -300,6 +345,8 @@ func TestWatchVariable_PropagatesQueryOptions(t *testing.T) {
 }
 
 func TestWatchVariable_Mocked(t *testing.T) {
+	t.Parallel()
+
 	mk := consulmock.NewConsulKV(t)
 	mc := consulmock.NewConsulClient(t)
 	w := &Watcher{
@@ -334,6 +381,8 @@ func TestWatchVariable_Mocked(t *testing.T) {
 }
 
 func TestWatchVariable_Mocked_TransportError(t *testing.T) {
+	t.Parallel()
+
 	mk := consulmock.NewConsulKV(t)
 	mc := consulmock.NewConsulClient(t)
 	w := &Watcher{
@@ -350,7 +399,7 @@ func TestWatchVariable_Mocked_TransportError(t *testing.T) {
 	s, wait := w.WatchVariable(context.Background(), nil)
 	require.NotNil(t, s)
 	_, err := s.Value()
-	assert.ErrorIs(t, err, boom)
+	require.ErrorIs(t, err, boom)
 	assert.Equal(t, time.Second, wait)
 }
 
@@ -358,6 +407,8 @@ func TestWatchVariable_Mocked_TransportError(t *testing.T) {
 // A successful poll must reset the consecutive-failure counter, so a later
 // transport error restarts the backoff at 1s rather than escalating.
 func TestWatchVariable_BackoffResetsAfterSuccessfulPoll_Issue27(t *testing.T) {
+	t.Parallel()
+
 	mk := consulmock.NewConsulKV(t)
 	mc := consulmock.NewConsulClient(t)
 	w := &Watcher{
@@ -390,6 +441,8 @@ func TestWatchVariable_BackoffResetsAfterSuccessfulPoll_Issue27(t *testing.T) {
 }
 
 func TestWatchVariable_Mocked_IndexReset(t *testing.T) {
+	t.Parallel()
+
 	mk := consulmock.NewConsulKV(t)
 	mc := consulmock.NewConsulClient(t)
 	w := &Watcher{

@@ -17,6 +17,9 @@ import (
 	"github.com/peczenyj/runtimevar-consul/consulvar/internal/driver"
 )
 
+// consulImage is the Consul image the conformance suite runs against.
+const consulImage = "hashicorp/consul:1.15"
+
 type harness struct {
 	client *api.Client
 }
@@ -31,11 +34,13 @@ func (h *harness) CreateVariable(ctx context.Context, name string, val []byte) e
 
 func (h *harness) UpdateVariable(ctx context.Context, name string, val []byte) error {
 	_, err := h.client.KV().Put(&api.KVPair{Key: name, Value: val}, nil)
+
 	return err
 }
 
 func (h *harness) DeleteVariable(ctx context.Context, name string) error {
 	_, err := h.client.KV().Delete(name, nil)
+
 	return err
 }
 
@@ -44,6 +49,8 @@ func (h *harness) Close() {}
 func (h *harness) Mutable() bool { return true }
 
 func TestConformance(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	logger := log.TestLogger(t)
 
@@ -52,10 +59,11 @@ func TestConformance(t *testing.T) {
 	// sufficient and avoids the cost of booting a container per harness.
 	container, err := testcontainer_consul.Run(
 		ctx,
-		testcontainer_consul.DefaultBaseImage,
+		consulImage,
 		testcontainers.WithLogger(logger),
 	)
 	testcontainers.CleanupContainer(t, container)
+
 	if err != nil {
 		t.Fatalf("start consul container: %v", err)
 	}
@@ -67,6 +75,7 @@ func TestConformance(t *testing.T) {
 
 	cfg := api.DefaultConfig()
 	cfg.Address = addr
+
 	client, err := api.NewClient(cfg)
 	if err != nil {
 		t.Fatalf("consul client: %v", err)

@@ -2,6 +2,7 @@ package consulvar
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -14,6 +15,10 @@ import (
 
 // Scheme is the URL scheme consulvar registers its URLOpener under.
 const Scheme = "consul"
+
+// errInvalidQueryParameter reports a query parameter the opener does not know
+// (or knows, but with an empty value).
+var errInvalidQueryParameter = errors.New("invalid query parameter")
 
 func init() {
 	runtimevar.DefaultURLMux().RegisterVariable(Scheme, &URLOpener{})
@@ -44,12 +49,14 @@ type URLOpener struct {
 // OpenVariableURL opens a runtimevar.Variable for the given Consul KV URL.
 func (o *URLOpener) OpenVariableURL(ctx context.Context, u *url.URL) (*runtimevar.Variable, error) {
 	q := u.Query()
+
 	opts, err := o.parseOptions(ctx, u, q)
 	if err != nil {
 		return nil, err
 	}
 
 	key := keyFromURL(u)
+
 	client, err := o.getOrCreateClient(u)
 	if err != nil {
 		return nil, err
@@ -61,6 +68,7 @@ func (o *URLOpener) OpenVariableURL(ctx context.Context, u *url.URL) (*runtimeva
 func (o *URLOpener) parseOptions(ctx context.Context, u *url.URL, q url.Values) (*Options, error) {
 	decoderName := q.Get("decoder")
 	q.Del("decoder")
+
 	decoder, err := runtimevar.DecoderByName(ctx, decoderName, o.decoderOrDefault())
 	if err != nil {
 		return nil, fmt.Errorf("open variable %q: %w", u, err)
@@ -68,65 +76,81 @@ func (o *URLOpener) parseOptions(ctx context.Context, u *url.URL, q url.Values) 
 
 	opts := o.Options
 	opts.Decoder = decoder
-	if dc := q.Get("datacenter"); dc != "" {
-		opts.Datacenter = dc
-		q.Del("datacenter")
+
+	takeString(q, "datacenter", &opts.Datacenter)
+	takeString(q, "namespace", &opts.Namespace)
+	takeString(q, "token", &opts.Token)
+
+	if err := takeParsed(u, q, "allow_stale", strconv.ParseBool, &opts.AllowStale); err != nil {
+		return nil, err
 	}
-	if ns := q.Get("namespace"); ns != "" {
-		opts.Namespace = ns
-		q.Del("namespace")
+
+	if err := takeParsed(u, q, "wait_time", time.ParseDuration, &opts.WaitTime); err != nil {
+		return nil, err
 	}
-	if stale := q.Get("allow_stale"); stale != "" {
-		b, err := strconv.ParseBool(stale)
-		if err != nil {
-			return nil, fmt.Errorf("open variable %q: invalid allow_stale: %w", u, err)
-		}
-		opts.AllowStale = b
-		q.Del("allow_stale")
+
+	if err := takeParsed(u, q, "require_consistent", strconv.ParseBool, &opts.RequireConsistent); err != nil {
+		return nil, err
 	}
-	if wt := q.Get("wait_time"); wt != "" {
-		d, err := time.ParseDuration(wt)
-		if err != nil {
-			return nil, fmt.Errorf("open variable %q: invalid wait_time: %w", u, err)
-		}
-		opts.WaitTime = d
-		q.Del("wait_time")
-	}
-	if token := q.Get("token"); token != "" {
-		opts.Token = token
-		q.Del("token")
-	}
-	if consistent := q.Get("require_consistent"); consistent != "" {
-		b, err := strconv.ParseBool(consistent)
-		if err != nil {
-			return nil, fmt.Errorf("open variable %q: invalid require_consistent: %w", u, err)
-		}
-		opts.RequireConsistent = b
-		q.Del("require_consistent")
-	}
+
 	for param := range q {
-		return nil, fmt.Errorf("open variable %q: invalid query parameter %q", u, param)
+		return nil, fmt.Errorf("open variable %q: %w %q", u, errInvalidQueryParameter, param)
 	}
+
 	return &opts, nil
+}
+
+// takeString moves the query parameter name into dst and removes it from q.
+// An absent or empty parameter leaves dst (and q) untouched.
+func takeString(q url.Values, name string, dst *string) {
+	if v := q.Get(name); v != "" {
+		*dst = v
+
+		q.Del(name)
+	}
+}
+
+// takeParsed is takeString for a parameter that parse must accept.
+func takeParsed[T any](u *url.URL, q url.Values, name string, parse func(string) (T, error), dst *T) error {
+	raw := q.Get(name)
+	if raw == "" {
+		return nil
+	}
+
+	v, err := parse(raw)
+	if err != nil {
+		return fmt.Errorf("open variable %q: invalid %s: %w", u, name, err)
+	}
+
+	*dst = v
+
+	q.Del(name)
+
+	return nil
 }
 
 func (o *URLOpener) getOrCreateClient(u *url.URL) (*api.Client, error) {
 	if o.Client != nil {
 		return o.Client, nil
 	}
+
 	o.mu.Lock()
 	defer o.mu.Unlock()
+
 	if o.lazyClient == nil {
 		opener := o.opener
 		if opener == nil {
 			opener = api.NewClient
 		}
+
 		c, err := opener(api.DefaultConfig())
 		if err != nil {
 			return nil, fmt.Errorf("open variable %q: %w", u, err)
 		}
+
 		o.lazyClient = c
 	}
+
 	return o.lazyClient, nil
 }
 
@@ -134,6 +158,7 @@ func (o *URLOpener) decoderOrDefault() *runtimevar.Decoder {
 	if o.Decoder != nil {
 		return o.Decoder
 	}
+
 	return runtimevar.BytesDecoder
 }
 

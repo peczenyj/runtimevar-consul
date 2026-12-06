@@ -48,25 +48,19 @@ type recordedRequest struct {
 
 func newFakeConsul(t *testing.T) *fakeConsul {
 	t.Helper()
+
 	f := &fakeConsul{}
 	f.cond = sync.NewCond(&f.mu)
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
-	return f
-}
 
-func (f *fakeConsul) client(t *testing.T) *api.Client {
-	t.Helper()
-	cfg := api.DefaultConfig()
-	cfg.Address = strings.TrimPrefix(f.srv.URL, "http://")
-	c, err := api.NewClient(cfg)
-	require.NoError(t, err)
-	return c
+	return f
 }
 
 func (f *fakeConsul) SetValue(v []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	f.value = v
 	f.exists = true
 	f.index++
@@ -76,6 +70,7 @@ func (f *fakeConsul) SetValue(v []byte) {
 func (f *fakeConsul) DeleteKey() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	f.value = nil
 	f.exists = false
 	f.index++
@@ -85,6 +80,7 @@ func (f *fakeConsul) DeleteKey() {
 func (f *fakeConsul) FailNext(status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	f.httpError = status
 	f.cond.Broadcast()
 }
@@ -92,15 +88,29 @@ func (f *fakeConsul) FailNext(status int) {
 func (f *fakeConsul) ForceLastIndex(idx uint64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	f.forcedLastIndex = idx
 }
 
 func (f *fakeConsul) Requests() []recordedRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	out := make([]recordedRequest, len(f.requests))
 	copy(out, f.requests)
+
 	return out
+}
+
+func (f *fakeConsul) client(t *testing.T) *api.Client {
+	t.Helper()
+
+	cfg := api.DefaultConfig()
+	cfg.Address = strings.TrimPrefix(f.srv.URL, "http://")
+	c, err := api.NewClient(cfg)
+	require.NoError(t, err)
+
+	return c
 }
 
 func (f *fakeConsul) wait(ctx context.Context, clientWaitIndex uint64, waitStr string) {
@@ -147,11 +157,13 @@ func (f *fakeConsul) handle(w http.ResponseWriter, r *http.Request) {
 		f.httpError = 0
 		f.mu.Unlock()
 		http.Error(w, http.StatusText(status), status)
+
 		return
 	}
 
 	ctx := r.Context()
 	done := make(chan struct{})
+
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -161,6 +173,7 @@ func (f *fakeConsul) handle(w http.ResponseWriter, r *http.Request) {
 		case <-done:
 		}
 	}()
+
 	defer close(done)
 
 	clientWaitIndex, _ := strconv.ParseUint(q.Get("index"), 10, 64)
@@ -168,6 +181,7 @@ func (f *fakeConsul) handle(w http.ResponseWriter, r *http.Request) {
 
 	if ctx.Err() != nil {
 		f.mu.Unlock()
+
 		return
 	}
 
@@ -176,9 +190,11 @@ func (f *fakeConsul) handle(w http.ResponseWriter, r *http.Request) {
 		lastIndex = f.forcedLastIndex
 		f.forcedLastIndex = 0
 	}
+
 	exists := f.exists
 	value := append([]byte(nil), f.value...)
 	idx := f.index
+
 	httpErr := f.httpError
 	if httpErr != 0 {
 		f.httpError = 0
@@ -186,14 +202,19 @@ func (f *fakeConsul) handle(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 
 	w.Header().Set("X-Consul-Index", strconv.FormatUint(lastIndex, 10))
+
 	if httpErr != 0 {
 		http.Error(w, http.StatusText(httpErr), httpErr)
+
 		return
 	}
+
 	if !exists {
 		w.WriteHeader(http.StatusNotFound)
+
 		return
 	}
+
 	f.writeSuccessResponse(w, r.URL.Path, idx, value)
 }
 
@@ -211,7 +232,14 @@ func (f *fakeConsul) writeSuccessResponse(w http.ResponseWriter, path string, id
 		ModifyIndex: idx,
 		Value:       base64.StdEncoding.EncodeToString(value),
 	}
-	body, _ := json.Marshal(pair)
+
+	body, err := json.Marshal(pair)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte("["))
 	_, _ = w.Write(body)
@@ -222,14 +250,18 @@ func parseDurationOrZero(s string) time.Duration {
 	if s == "" {
 		return 0
 	}
+
 	d, err := time.ParseDuration(s)
 	if err != nil {
 		return 0
 	}
+
 	return d
 }
 
 func TestFakeConsul_ServesValue(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeConsul(t)
 	f.SetValue([]byte("hello"))
 	c := f.client(t)

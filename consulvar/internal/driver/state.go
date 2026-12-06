@@ -22,6 +22,7 @@ func (s *state) Value() (any, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
+
 	return s.val, nil
 }
 
@@ -33,11 +34,15 @@ func (s *state) UpdateTime() time.Time { return s.updated }
 func (s *state) As(i any) bool {
 	if p, ok := i.(**api.KVPair); ok {
 		*p = s.raw
+
 		return true
 	}
+
 	if p, ok := i.(**api.QueryMeta); ok {
 		*p = s.meta
+
 		return true
 	}
+
 	return false
 }

@@ -13,12 +13,7 @@ import (
 // driver.State. It blocks until the variable changes in a way that yields a
 // new value or a different error, or until ctx is done.
 func (w *Watcher) WatchVariable(ctx context.Context, prev driver.State) (driver.State, time.Duration) {
-	var waitIndex uint64
-	var prevErr error
-	if p, ok := prev.(*state); ok {
-		waitIndex = p.modifyIndex
-		prevErr = p.err
-	}
+	waitIndex, prevErr := resumeFrom(prev)
 
 	for {
 		qo := w.baseQuery
@@ -26,11 +21,14 @@ func (w *Watcher) WatchVariable(ctx context.Context, prev driver.State) (driver.
 		kv, meta, err := w.client.KV().Get(w.key, qo.WithContext(ctx))
 
 		now := time.Now()
+
 		if ctx.Err() != nil {
 			return nil, 0
 		}
+
 		if err != nil {
 			w.failures++
+
 			return &state{err: err, updated: now}, backoff(w.failures)
 		}
 		// A successful round-trip clears the backoff schedule, including on the
@@ -54,13 +52,16 @@ func (w *Watcher) WatchVariable(ctx context.Context, prev driver.State) (driver.
 			// waits past the new index.
 			if errors.Is(prevErr, errKeyNotFound) {
 				waitIndex = nextBlockingIndex(meta.LastIndex)
+
 				continue
 			}
+
 			return &state{err: nfErr, modifyIndex: meta.LastIndex, meta: meta, updated: now}, 0
 		}
 
 		if effectivePrev == kv.ModifyIndex {
 			waitIndex = kv.ModifyIndex
+
 			continue
 		}
 
@@ -68,12 +69,25 @@ func (w *Watcher) WatchVariable(ctx context.Context, prev driver.State) (driver.
 		if decErr != nil {
 			if prevErr != nil && prevErr.Error() == decErr.Error() {
 				waitIndex = kv.ModifyIndex
+
 				continue
 			}
+
 			return &state{err: decErr, modifyIndex: kv.ModifyIndex, raw: kv, meta: meta, updated: now}, 0
 		}
+
 		return &state{val: v, raw: kv, meta: meta, modifyIndex: kv.ModifyIndex, updated: now}, 0
 	}
+}
+
+// resumeFrom returns the index to block on and the error last reported, both
+// zero unless prev is a state of this driver.
+func resumeFrom(prev driver.State) (waitIndex uint64, prevErr error) {
+	if p, ok := prev.(*state); ok {
+		return p.modifyIndex, p.err
+	}
+
+	return 0, nil
 }
 
 // nextBlockingIndex returns a WaitIndex safe to re-use for the next blocking
@@ -85,8 +99,12 @@ func nextBlockingIndex(idx uint64) uint64 {
 	if idx < 1 {
 		return 1
 	}
+
 	return idx
 }
+
+// maxBackoff caps the wait between consecutive transport errors.
+const maxBackoff = 30 * time.Second
 
 // backoff returns the wait time after `failures` consecutive transport errors.
 // 1s, 2s, 4s, … capped at 30s.
@@ -94,9 +112,11 @@ func backoff(failures int) time.Duration {
 	if failures <= 0 {
 		return 0
 	}
+
 	d := time.Second << (failures - 1)
-	if d > 30*time.Second || d <= 0 {
-		return 30 * time.Second
+	if d > maxBackoff || d <= 0 {
+		return maxBackoff
 	}
+
 	return d
 }

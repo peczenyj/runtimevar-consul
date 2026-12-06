@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-06
+
+### Changed
+
+- Refactor option parsing and the watch loop internally; the public API and the error messages are unchanged (#83)
+- Replace the Taskfile with a Makefile: contributors run `make` targets instead of `task` (#83)
+
+### Documentation
+
+- Update minimum Go version and drop Go Report Card badge (#75)
+
 ## [0.3.1] - 2026-11-28
 
 ### Changed
@@ -79,6 +90,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add public OpenVariable façade and Options
 - Register consul:// URL opener
 
+[0.3.2]: https://github.com/peczenyj/runtimevar-consul/compare/v0.3.1..v0.3.2
 [0.3.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.3.0..v0.3.1
 [0.3.0]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.1..v0.3.0
 [0.2.1]: https://github.com/peczenyj/runtimevar-consul/compare/v0.2.0..v0.2.1

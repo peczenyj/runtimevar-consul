@@ -46,6 +46,11 @@ import (
 	"github.com/peczenyj/runtimevar-consul/consulvar/internal/driver"
 )
 
+var (
+	errClientRequired = errors.New("consulvar: client is required")
+	errKeyRequired    = errors.New("consulvar: key is required")
+)
+
 // Options sets optional parameters for OpenVariable.
 type Options struct {
 	// Decoder decodes the raw Consul value into the Snapshot.Value. It defaults
@@ -80,18 +85,22 @@ type Options struct {
 // returned Variable does not close it.
 func OpenVariable(client *api.Client, key string, opts *Options) (*runtimevar.Variable, error) {
 	if client == nil {
-		return nil, errors.New("consulvar: client is required")
+		return nil, errClientRequired
 	}
+
 	if key == "" {
-		return nil, errors.New("consulvar: key is required")
+		return nil, errKeyRequired
 	}
+
 	if opts == nil {
 		opts = &Options{}
 	}
+
 	decoder := opts.Decoder
 	if decoder == nil {
 		decoder = runtimevar.BytesDecoder
 	}
+
 	w := driver.NewWatcher(client, key, driver.Config{
 		Decoder:           decoder,
 		Datacenter:        opts.Datacenter,
@@ -101,5 +110,6 @@ func OpenVariable(client *api.Client, key string, opts *Options) (*runtimevar.Va
 		Token:             opts.Token,
 		RequireConsistent: opts.RequireConsistent,
 	})
+
 	return runtimevar.New(w), nil
 }
