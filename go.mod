@@ -7,7 +7,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/consul v0.45.0
-	gocloud.dev v0.49.0
+	gocloud.dev v0.50.0
 )
 
 require (
